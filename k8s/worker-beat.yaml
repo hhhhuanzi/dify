@@ -1,0 +1,47 @@
+# Celery Beat：无状态但仅允许 1 副本，避免多调度器
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-beat
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: worker-beat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dify-worker-beat
+  template:
+    metadata:
+      labels:
+        app: dify-worker-beat
+        app.kubernetes.io/name: dify
+        app.kubernetes.io/component: worker-beat
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+        - name: worker-beat
+          image: langgenius/dify-api:1.13.2
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: dify-config
+            - secretRef:
+                name: dify-secrets
+          env:
+            - name: DB_EXTRAS
+              value: "sslmode=require"
+            - name: MODE
+              value: "beat"
+            - name: MIGRATION_ENABLED
+              value: "false"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

@@ -1,0 +1,112 @@
+# API 服务：无状态，多副本 + 挂载 app-storage PVC
+# 不设 root init（GKE Pod Security / restricted 会拒绝 runAsUser:0）。依赖 fsGroup:1001 与 NFS 导出 uid/gid=1001 或可写组权限。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dify-api
+  template:
+    metadata:
+      labels:
+        app: dify-api
+        app.kubernetes.io/name: dify
+        app.kubernetes.io/component: api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+        - name: api
+          image: langgenius/dify-api:1.13.2
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: dify-config
+            - secretRef:
+                name: dify-secrets
+          env:
+            - name: DB_EXTRAS
+              value: "sslmode=require"
+            # 迁移仅由 db-migrate-job.yaml 单 Pod 执行，避免多副本 api 并发 Alembic
+            - name: MIGRATION_ENABLED
+              value: "false"
+            - name: MODE
+              value: "api"
+            - name: INNER_API_KEY_FOR_PLUGIN
+              valueFrom:
+                secretKeyRef:
+                  name: dify-secrets
+                  key: PLUGIN_DIFY_INNER_API_KEY
+            - name: SENTRY_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: dify-secrets
+                  key: API_SENTRY_DSN
+                  optional: true
+          ports:
+            - containerPort: 5001
+              name: http
+          volumeMounts:
+            - name: app-storage
+              mountPath: /app/api/storage
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5001
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5001
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: app-storage
+          persistentVolumeClaim:
+            claimName: app-storage
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: api
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5001
+      targetPort: 5001
+      name: http
+  selector:
+    app: dify-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-pdb
+  namespace: dify
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: dify-api

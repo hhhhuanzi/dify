@@ -1,0 +1,29 @@
+# 一键应用 Dify 核心清单（不含 Weaviate；向量库请自行在集群内部署并配置 ConfigMap/Secret）
+# 不含：云 PostgreSQL / 云 Redis（需在 ConfigMap/Secret 中指向）、MySQL。
+# 未纳入：Secret（请自行 create secret / External Secrets）、HPA（按需 kubectl apply -f hpa.yaml）、
+# db-migrate-job.yaml（见下方说明）、optional/*、ingress 与 nginx 二选一。
+#
+# 为何不把 db-migrate-job 放进 kustomization：
+# - Job 的 spec.template 不可变，镜像/环境变更后要先 kubectl delete job 再 apply，否则报错。
+# - 已完成 Job 若长期留在清单里，容易误以为每次 apply -k 都会重新迁库（实际不会自动重跑）。
+# - 迁移仅在「空库 / 升级有新 revision」时需要执行，频率远低于 Deployment。
+# 用法: kubectl apply -k k8s/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dify
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - nginx-configmap.yaml
+  - ssrf-proxy.yaml
+  - sandbox-configmap.yaml
+  - sandbox.yaml
+  - plugin-daemon.yaml
+  - api.yaml
+  - worker.yaml
+  - worker-beat.yaml
+  - web.yaml
+  - nginx.yaml
+  # 若使用 Ingress 替代 nginx 对外暴露，请从上方移除 nginx.yaml / nginx-configmap.yaml，并取消下行注释：
+  # - ingress.yaml

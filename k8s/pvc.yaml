@@ -1,0 +1,48 @@
+# 持久化卷声明。需根据集群 StorageClass 调整 storageClassName 与 size。
+#
+# GKE + NFS / Filestore（RWX）示例（与多副本 api/worker 共挂载 app-storage）：
+#   metadata.annotations 可加：volume.beta.kubernetes.io/storage-class: "nfs" 已废弃，请用下行：
+#   spec.storageClassName: "<你的 NFS CSI 或 Filestore RWX StorageClass>"
+# 常见：自建 NFS + nfs-subdir-external-provisioner 提供的 StorageClass；或 GCP Filestore + CSI。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-storage
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 20Gi
+  storageClassName: standard-rwx-customnetwork
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: plugin-storage
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sandbox-storage
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

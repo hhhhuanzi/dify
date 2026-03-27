@@ -1,0 +1,87 @@
+# 可选：使用 Ingress 替代 nginx Service 作为对外入口。需先安装 Ingress Controller（如 nginx-ingress、traefik）。
+# 若使用本文件，可不再部署 k8s/nginx.yaml，并保持 api、web、plugin-daemon 的 ClusterIP 不变。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dify-ingress
+  namespace: dify
+  annotations:
+    # 按需启用：cert-manager 自动 TLS
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # 按需：nginx ingress 常用
+    # nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    # nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    # nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - dify.example.com
+      secretName: dify-tls
+  rules:
+    - host: dify.example.com
+      http:
+        paths:
+          - path: /console/api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /files
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /triggers
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 5001
+          - path: /e/
+            pathType: Prefix
+            backend:
+              service:
+                name: plugin-daemon
+                port:
+                  number: 5002
+          - path: /explore
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 3000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 3000

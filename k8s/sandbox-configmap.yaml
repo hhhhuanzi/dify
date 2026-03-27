@@ -1,0 +1,26 @@
+# Dify Sandbox 启动必需 /conf/config.yaml（与 docker/volumes/sandbox/conf/config.yaml 对齐）
+# API 认证以环境变量 API_KEY（Secret SANDBOX_API_KEY）为准；此处 app.key 为占位
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sandbox-config
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: sandbox
+data:
+  config.yaml: |
+    app:
+      port: 8194
+      debug: false
+      key: ""
+    max_workers: 4
+    max_requests: 50
+    worker_timeout: 15
+    python_path: /usr/local/bin/python3
+    enable_network: true
+    allowed_syscalls: []
+    proxy:
+      socks5: ''
+      http: ''
+      https: ''

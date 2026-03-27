@@ -1,0 +1,72 @@
+# Celery Worker：无状态，多副本，挂载 app-storage（无 root init，同 api.yaml）
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dify-worker
+  template:
+    metadata:
+      labels:
+        app: dify-worker
+        app.kubernetes.io/name: dify
+        app.kubernetes.io/component: worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+        - name: worker
+          image: langgenius/dify-api:1.13.2
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: dify-config
+            - secretRef:
+                name: dify-secrets
+          env:
+            - name: DB_EXTRAS
+              value: "sslmode=require"
+            - name: MODE
+              value: "worker"
+            # 与 entrypoint.sh 一致：worker 不应跑 DB 迁移，否则与 api 多副本并发会冲突
+            - name: MIGRATION_ENABLED
+              value: "false"
+            - name: INNER_API_KEY_FOR_PLUGIN
+              valueFrom:
+                secretKeyRef:
+                  name: dify-secrets
+                  key: PLUGIN_DIFY_INNER_API_KEY
+          volumeMounts:
+            - name: app-storage
+              mountPath: /app/api/storage
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+      volumes:
+        - name: app-storage
+          persistentVolumeClaim:
+            claimName: app-storage
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: worker-pdb
+  namespace: dify
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: dify-worker

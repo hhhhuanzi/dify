@@ -1,0 +1,148 @@
+# 非敏感配置，与 docker/.env.example 对应。敏感项放 Secret。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dify-config
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+data:
+  # ----- 应用与 URL（实际域名由部署时覆盖） -----
+  CONSOLE_API_URL: ""
+  CONSOLE_WEB_URL: ""
+  SERVICE_API_URL: ""
+  TRIGGER_URL: "http://localhost"
+  APP_API_URL: ""
+  APP_WEB_URL: ""
+  FILES_URL: ""
+  INTERNAL_FILES_URL: ""
+  # ----- 运行时 -----
+  LANG: "C.UTF-8"
+  LC_ALL: "C.UTF-8"
+  PYTHONIOENCODING: "utf-8"
+  UV_CACHE_DIR: "/tmp/.uv-cache"
+  LOG_LEVEL: "INFO"
+  LOG_OUTPUT_FORMAT: "text"
+  LOG_FILE: "/app/logs/server.log"
+  LOG_FILE_MAX_SIZE: "20"
+  LOG_FILE_BACKUP_COUNT: "5"
+  LOG_DATEFORMAT: "%Y-%m-%d %H:%M:%S"
+  LOG_TZ: "UTC"
+  DEBUG: "false"
+  FLASK_DEBUG: "false"
+  ENABLE_REQUEST_LOGGING: "False"
+  DEPLOY_ENV: "PRODUCTION"
+  CHECK_UPDATE_URL: "https://updates.dify.ai"
+  OPENAI_API_BASE: "https://api.openai.com/v1"
+  MIGRATION_ENABLED: "true"
+  FILES_ACCESS_TIMEOUT: "300"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+  REFRESH_TOKEN_EXPIRE_DAYS: "30"
+  APP_DEFAULT_ACTIVE_REQUESTS: "0"
+  APP_MAX_ACTIVE_REQUESTS: "0"
+  APP_MAX_EXECUTION_TIME: "1200"
+  DIFY_BIND_ADDRESS: "0.0.0.0"
+  DIFY_PORT: "5001"
+  SERVER_WORKER_AMOUNT: "1"
+  SERVER_WORKER_CLASS: "gevent"
+  SERVER_WORKER_CONNECTIONS: "10"
+  GUNICORN_TIMEOUT: "360"
+  API_TOOL_DEFAULT_CONNECT_TIMEOUT: "10"
+  API_TOOL_DEFAULT_READ_TIMEOUT: "60"
+  ENABLE_WEBSITE_JINAREADER: "true"
+  ENABLE_WEBSITE_FIRECRAWL: "true"
+  ENABLE_WEBSITE_WATERCRAWL: "true"
+  # ----- 数据库（主机/端口/库名/用户名；密码在 Secret） -----
+  DB_TYPE: "postgresql"
+  # 示例：集群内 Service 名 或 云 RDS/Cloud SQL 端点（勿提交真实内网 IP 到公开仓库）
+  DB_HOST: "postgresql.example.svc.cluster.local"
+  DB_PORT: "5432"
+  DB_DATABASE: "dify"
+  DB_USERNAME: "dify"
+  # 勿在此设 sslmode：plugin-daemon 会把 DB_EXTRAS 当作 PG 服务端 options 传入，导致报错。
+  # Cloud SQL 的 sslmode=require 仅在 api / worker / worker-beat 的 Deployment 里单独设置。
+  # plugin-daemon（Go）单独读此两项。
+  # DB_DEFAULT_DATABASE：仅在连不上 dify_plugin 时的兜底库；查 pg_database / 尝试 CREATE DATABASE 都用该连接。
+  # 云库上业务用户常无权连库 postgres，故用主业务库 dify；请仍用管理员预先建好库 dify_plugin 并授权给 DB_USERNAME。
+  DB_SSL_MODE: "require"
+  DB_DEFAULT_DATABASE: "dify"
+  SQLALCHEMY_POOL_SIZE: "30"
+  SQLALCHEMY_MAX_OVERFLOW: "10"
+  SQLALCHEMY_POOL_RECYCLE: "3600"
+  SQLALCHEMY_ECHO: "false"
+  SQLALCHEMY_POOL_PRE_PING: "false"
+  SQLALCHEMY_POOL_USE_LIFO: "false"
+  SQLALCHEMY_POOL_TIMEOUT: "30"
+  # ----- Redis（主机/端口；密码在 Secret） -----
+  # 示例：集群内 Service 或云 Memorystore/Elasticache 地址
+  REDIS_HOST: "redis.example.svc.cluster.local"
+  REDIS_PORT: "6379"
+  REDIS_DB: "2"
+  REDIS_USE_SSL: "false"
+  CELERY_BACKEND: "redis"
+  BROKER_USE_SSL: "false"
+  # ----- 存储（默认本地 fs，挂载 PVC） -----
+  STORAGE_TYPE: "opendal"
+  OPENDAL_SCHEME: "fs"
+  OPENDAL_FS_ROOT: "storage"
+  # ----- 向量库 Weaviate（跨 namespace 示例：按 kubectl get svc -n weaviate 核对端口） -----
+  VECTOR_STORE: "weaviate"
+  # HTTP：无端口时 Dify 对 http 默认 80；若 Service targetPort 为 8080 且 Service port 为 8080，请写 :8080
+  WEAVIATE_ENDPOINT: "http://weaviate.weaviate.svc.cluster.local"
+  # gRPC：一般为独立 Service（如 weaviate-grpc），端口多为 50051；若无独立 gRPC Service 请按实际改或查 Weaviate 文档
+  WEAVIATE_GRPC_ENDPOINT: "grpc://weaviate-grpc.weaviate.svc.cluster.local:50051"
+  # ----- CORS / Cookie -----
+  WEB_API_CORS_ALLOW_ORIGINS: "*"
+  CONSOLE_CORS_ALLOW_ORIGINS: "*"
+  NEXT_PUBLIC_BATCH_CONCURRENCY: "5"
+  # ----- 代码执行 / Sandbox -----
+  CODE_EXECUTION_ENDPOINT: "http://sandbox:8194"
+  CODE_EXECUTION_SSL_VERIFY: "True"
+  CODE_EXECUTION_POOL_MAX_CONNECTIONS: "100"
+  SANDBOX_PORT: "8194"
+  # ----- 插件 -----
+  PLUGIN_DAEMON_URL: "http://plugin-daemon:5002"
+  PLUGIN_DIFY_INNER_API_URL: "http://api:5001"
+  DB_PLUGIN_DATABASE: "dify_plugin"
+  # plugin-daemon 必需（与 docker-compose 一致；未设置会报 plugin working path is empty）
+  PLUGIN_WORKING_PATH: "/app/storage/cwd"
+  PLUGIN_STORAGE_TYPE: "local"
+  PLUGIN_STORAGE_LOCAL_ROOT: "/app/storage"
+  PLUGIN_INSTALLED_PATH: "plugin"
+  PLUGIN_PACKAGE_CACHE_PATH: "plugin_packages"
+  PLUGIN_MEDIA_CACHE_PATH: "assets"
+  PLUGIN_MAX_PACKAGE_SIZE: "52428800"
+  PLUGIN_DAEMON_TIMEOUT: "600.0"
+  PLUGIN_DEBUGGING_HOST: "0.0.0.0"
+  PLUGIN_DEBUGGING_PORT: "5003"
+  # plugin-daemon 必需（与 docker-compose 中 PLUGIN_REMOTE_INSTALLING_* 一致，不能留空）
+  PLUGIN_REMOTE_INSTALLING_HOST: "0.0.0.0"
+  PLUGIN_REMOTE_INSTALLING_PORT: "5003"
+  # api/worker 连接插件远程安装端口（K8s 内用 Service 名）
+  PLUGIN_REMOTE_INSTALL_HOST: "plugin-daemon"
+  PLUGIN_REMOTE_INSTALL_PORT: "5003"
+  FORCE_VERIFYING_SIGNATURE: "true"
+  MARKETPLACE_ENABLED: "true"
+  MARKETPLACE_API_URL: "https://marketplace.dify.ai"
+  # ----- 工作流 / 限制 -----
+  WORKFLOW_MAX_EXECUTION_STEPS: "500"
+  WORKFLOW_MAX_EXECUTION_TIME: "1200"
+  WORKFLOW_NODE_EXECUTION_STORAGE: "rdbms"
+  # ----- Web 前端用 -----
+  NEXT_TELEMETRY_DISABLED: "0"
+  TEXT_GENERATION_TIMEOUT_MS: "60000"
+  ALLOW_EMBED: "false"
+  ALLOW_UNSAFE_DATA_SCHEME: "false"
+  MARKETPLACE_URL: "https://marketplace.dify.ai"
+  LOOP_NODE_MAX_COUNT: "100"
+  MAX_TOOLS_NUM: "10"
+  MAX_PARALLEL_LIMIT: "10"
+  MAX_ITERATIONS_NUM: "99"
+  MAX_TREE_DEPTH: "50"
+  # ----- SSRF Proxy（与 api/worker 出站请求、Sandbox 代理一致） -----
+  SSRF_PROXY_HTTP_URL: "http://ssrf-proxy:3128"
+  SSRF_PROXY_HTTPS_URL: "http://ssrf-proxy:3128"
+  SSRF_HTTP_PORT: "3128"
+  SSRF_REVERSE_PROXY_PORT: "8194"
+  SSRF_SANDBOX_HOST: "sandbox"
+  SSRF_SANDBOX_PORT: "8194"

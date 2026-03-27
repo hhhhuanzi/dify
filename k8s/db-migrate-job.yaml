@@ -1,0 +1,55 @@
+# 一次性数据库迁移：与 api 同镜像，MODE=migration 执行 flask upgrade-db 后退出（见 api/docker/entrypoint.sh）。
+# 未纳入 kustomization.yaml，避免每次 kubectl apply -k 反复改 Job 模板。
+# 用法见 k8s/README.md「数据库迁移 Job」。
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dify-db-migrate
+  namespace: dify
+  labels:
+    app.kubernetes.io/name: dify
+    app.kubernetes.io/component: db-migrate
+spec:
+  ttlSecondsAfterFinished: 86400
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dify
+        app.kubernetes.io/component: db-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+      containers:
+        - name: migrate
+          image: langgenius/dify-api:1.13.2
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: dify-config
+            - secretRef:
+                name: dify-secrets
+          env:
+            - name: DB_EXTRAS
+              value: "sslmode=require"
+            - name: MODE
+              value: "migration"
+            - name: MIGRATION_ENABLED
+              value: "true"
+          volumeMounts:
+            - name: app-storage
+              mountPath: /app/api/storage
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+      volumes:
+        - name: app-storage
+          persistentVolumeClaim:
+            claimName: app-storage
